@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADExposer Report</title>
+<style>
+  :root {
+    --bg: #0b0d10;
+    --panel: #14181d;
+    --border: #232a32;
+    --text: #e5e7eb;
+    --muted: #9ca3af;
+    --crit: #ef4444;
+    --high: #f97316;
+    --med: #eab308;
+    --low: #34d399;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 12px;
+    margin-bottom: 24px;
+  }
+  header h1 { margin: 0; font-size: 22px; letter-spacing: 1px; }
+  header .meta { color: var(--muted); font-size: 12px; text-align: right; }
+  .summary {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 32px;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--border);
+    border-radius: 4px;
+    padding: 14px 16px;
+  }
+  .card .label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; }
+  .card .value { font-size: 26px; font-weight: bold; margin-top: 4px; }
+  .card.crit { border-left-color: var(--crit); }
+  .card.crit .value { color: var(--crit); }
+  .card.high { border-left-color: var(--high); }
+  .card.high .value { color: var(--high); }
+  .card.med { border-left-color: var(--med); }
+  .card.med .value { color: var(--med); }
+  .card.low { border-left-color: var(--low); }
+  .card.low .value { color: var(--low); }
+  section { margin-bottom: 36px; }
+  section h2 {
+    font-size: 16px;
+    margin: 0 0 6px 0;
+    color: var(--text);
+    border-left: 3px solid var(--high);
+    padding-left: 10px;
+  }
+  section .desc { color: var(--muted); font-size: 12px; margin: 0 0 12px 13px; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--panel);
+    border: 1px solid var(--border);
+  }
+  th, td {
+    text-align: left;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+    word-break: break-all;
+  }
+  th {
+    background: #1b2027;
+    color: var(--muted);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  tr:last-child td { border-bottom: none; }
+  td.risk { font-weight: bold; text-align: center; width: 110px; }
+  td.risk.crit { color: var(--crit); }
+  td.risk.high { color: var(--high); }
+  td.risk.med { color: var(--med); }
+  td.risk.low { color: var(--low); }
+  .empty { color: var(--muted); font-style: italic; padding: 12px; }
+  footer {
+    margin-top: 40px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 11px;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>ADExposer</h1>
+  <div class="meta">
+    <div>Dominio: {{ domain }}</div>
+    <div>Generado: {{ generated_at }}</div>
+  </div>
+</header>
+
+<div class="summary">
+  <div class="card crit">
+    <div class="label">Crítico</div>
+    <div class="value">{{ results.summary.critical | default(0) }}</div>
+  </div>
+  <div class="card high">
+    <div class="label">Alto</div>
+    <div class="value">{{ results.summary.high | default(0) }}</div>
+  </div>
+  <div class="card med">
+    <div class="label">Medio</div>
+    <div class="value">{{ results.summary.medium | default(0) }}</div>
+  </div>
+  <div class="card low">
+    <div class="label">Bajo</div>
+    <div class="value">{{ results.summary.low | default(0) }}</div>
+  </div>
+</div>
+
+<section>
+  <h2>Cuentas con SPN (Kerberoasting)</h2>
+  <p class="desc">MITRE ATT&amp;CK T1558.003 — cuentas con servicePrincipalName expuestas a solicitud de TGS y crackeo offline.</p>
+  {% if results.spn %}
+  <table>
+    <thead><tr><th>Cuenta</th><th>Detalle</th><th>Riesgo</th></tr></thead>
+    <tbody>
+      {% for item in results.spn %}
+      <tr>
+        <td>{{ item.account }}</td>
+        <td>{{ item.detail }}</td>
+        <td class="risk {{ item.level | lower }}">{{ item.level }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty">Sin hallazgos en este módulo.</div>
+  {% endif %}
+</section>
+
+<section>
+  <h2>Delegación sin restricción</h2>
+  <p class="desc">MITRE ATT&amp;CK T1558.001 — userAccountControl con flag TRUSTED_FOR_DELEGATION (0x80000).</p>
+  {% if results.delegation %}
+  <table>
+    <thead><tr><th>Cuenta</th><th>Detalle</th><th>Riesgo</th></tr></thead>
+    <tbody>
+      {% for item in results.delegation %}
+      <tr>
+        <td>{{ item.account }}</td>
+        <td>{{ item.detail }}</td>
+        <td class="risk {{ item.level | lower }}">{{ item.level }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty">Sin hallazgos en este módulo.</div>
+  {% endif %}
+</section>
+
+<section>
+  <h2>Cuentas con adminCount=1</h2>
+  <p class="desc">Cuentas marcadas como sensibles por el sistema de protección de ACL en Active Directory.</p>
+  {% if results.admin_count %}
+  <table>
+    <thead><tr><th>Cuenta</th><th>Detalle</th><th>Riesgo</th></tr></thead>
+    <tbody>
+      {% for item in results.admin_count %}
+      <tr>
+        <td>{{ item.account }}</td>
+        <td>{{ item.detail }}</td>
+        <td class="risk {{ item.level | lower }}">{{ item.level }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty">Sin hallazgos en este módulo.</div>
+  {% endif %}
+</section>
+
+<section>
+  <h2>Contraseñas sin caducidad</h2>
+  <p class="desc">MITRE ATT&amp;CK T1078 — userAccountControl con flag DONT_EXPIRE_PASSWORD (0x10000).</p>
+  {% if results.noexpiry %}
+  <table>
+    <thead><tr><th>Cuenta</th><th>Detalle</th><th>Riesgo</th></tr></thead>
+    <tbody>
+      {% for item in results.noexpiry %}
+      <tr>
+        <td>{{ item.account }}</td>
+        <td>{{ item.detail }}</td>
+        <td class="risk {{ item.level | lower }}">{{ item.level }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty">Sin hallazgos en este módulo.</div>
+  {% endif %}
+</section>
+
+<footer>Generado con ADExposer - Uso exclusivamente en entornos de laboratorio autorizados</footer>
+</body>
+</html>
